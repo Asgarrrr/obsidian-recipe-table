@@ -29,44 +29,114 @@ Explicitly out of scope, decided during design:
 
 ## Syntax
 
-A fenced block tagged `recipe`, containing a markdown nested list. Two rules
-define the entire format:
+A fenced block tagged `recipe`, read top to bottom in cooking order. There is
+no indentation and no nesting.
 
-- an item **without** children is an **ingredient** — one table row
-- an item **with** children is an **operation** — one merged cell
+The format is built on an observation about real recipes: the operation tree is
+almost always a **caterpillar**. Each step consumes the result of the step
+before it, plus a few new ingredients. The brownie above is exactly that shape.
+Chaining is therefore the default, and costs no syntax at all.
 
-A third case falls out of the first two rather than being added to them: a
-top-level item without children has no ingredients to consume, so it is a
-**preparation step**, rendered as a full-width row above the table body, in the
-order written.
+Three rules cover it:
+
+- a line starting with `-` is an **ingredient**, and becomes a table row
+- a line starting with `>` is a **preparation step**, rendered as a full-width
+  row above the table body, in the order written
+- any other non-empty line is an **operation**. It consumes the result of the
+  preceding operation, if there is one, plus every ingredient listed beneath it
 
 ````markdown
 ```recipe
-- Butter and flour an 8x8-in pan
-- Preheat oven to 350°F (170°C)
-- bake 350°F (170°C) 30 to 40 min
-  - fold in
-    - mix
-      - mix
-        - melt
-          - 4 oz (115 g) unsalted butter
-        - 1 cup (200 g) sugar
-        - 1/4 tsp. (2.5 mL) vanilla extract
-        - 1 shot (4 Tbs; 60 mL) fresh brewed espresso
-      - 2 large (100 g) eggs
-    - 1/2 cup (80 g) all-purpose flour
-    - 1/3 cup (80 g) Hershey's cocoa powder
-    - 1/4 tsp. (1.3 g) baking soda
-    - 1/4 tsp. (1.5 g) table salt
+> Butter and flour an 8x8-in pan
+> Preheat oven to 350°F (170°C)
+
+melt
+- 4 oz (115 g) unsalted butter
+
+mix
+- 1 cup (200 g) sugar
+- 1/4 tsp. (2.5 mL) vanilla extract
+- 1 shot (4 Tbs; 60 mL) fresh brewed espresso
+
+mix
+- 2 large (100 g) eggs
+
+fold in
+- 1/2 cup (80 g) all-purpose flour
+- 1/3 cup (80 g) Hershey's cocoa powder
+- 1/4 tsp. (1.3 g) baking soda
+- 1/4 tsp. (1.5 g) table salt
+
+bake 350°F (170°C) 30 to 40 min
 ```
 ````
+
+Blank lines are separators for the reader only; the parser ignores them. An
+operation with no ingredients beneath it, like `bake` above, simply consumes
+the previous result.
+
+### Branches
+
+Recipes that are not a caterpillar — a sauce and a pasta carried in parallel —
+need to say so. This is the only place the format spends extra syntax, and only
+the recipes that need it pay.
+
+A `## name` line opens a **section**. Chaining happens strictly within a
+section and never crosses a section boundary. A section's result is the result
+of its last operation, and carries the section's name. An operation consumes
+sections by listing them in parentheses.
+
+````markdown
+```recipe
+## sauce
+simmer
+- 400 g crushed tomatoes
+- 2 cloves garlic
+
+reduce
+
+## pasta
+boil
+- 200 g spaghetti
+- salted water
+
+## assembly
+toss (sauce, pasta)
+- 30 g grated parmesan
+```
+````
+
+Naming attaches to the section, not to the operation, which keeps the two
+concerns apart: a section says *what component this is*, chaining says *what
+follows what*. Naming a step mid-chain therefore never disturbs the chain.
+
+A block with no `##` line is one implicit section, which is why the brownie
+needs no section syntax at all.
+
+Each section except the last must be consumed exactly once. A section consumed
+twice would mean the same pot of sauce ends up in two dishes, and a section
+consumed by nobody is an ingredient you forgot to use — both are mistakes worth
+reporting rather than rendering.
 
 Quantities stay inside the ingredient text. The plugin treats that text as
 opaque and never parses it.
 
-Indentation uses whichever unit the first indented line establishes, and every
-deeper level must be a multiple of it. Tabs and spaces both work, but a single
-block may not mix them.
+### Why not a nested outline
+
+An outline whose indentation *is* the tree needs only one rule instead of
+three, and handles arbitrarily shaped trees uniformly. It was the first design,
+and it was rejected on two grounds.
+
+Transcription order is the decisive one. Sources are written in cooking order,
+so an outline forces you to read the whole recipe, build the tree mentally, and
+write it out backwards, every time. The chained format is transcribed linearly
+as you read.
+
+Editing is the second. Inserting a forgotten early step into an outline means
+re-indenting the subtree below it. Here it means inserting two lines.
+
+Both formats produce the identical tree, so this decision is confined to
+`parse.ts`.
 
 ## Architecture
 
@@ -85,6 +155,13 @@ makes them fully unit-testable.
 
 Data flows one way: `parse → layout → render → cooking`. No module calls back
 into an earlier stage.
+
+`parse.ts` owns the whole cooking-order-to-tree translation: it resolves
+chaining, section names and references, and hands `layout.ts` a plain tree with
+no trace of the surface syntax. The **root** of that tree is the last operation
+of the last section, which is the one dish nobody consumes. Everything
+downstream of `parse.ts` is therefore unaffected by the input format, which is
+what made switching from a nested outline to cooking order cheap.
 
 `parse.ts` returns a result value rather than throwing, so `main.ts` can render
 an error notice in place of the table without a try/catch around the pipeline.
@@ -130,8 +207,9 @@ not just the golden one.
 ## Verification
 
 The executable success criterion, written before the implementation: feed the
-brownie outline above to `layout()` and assert the exact grid. The values below
-were derived by hand from the reference image and are the contract.
+brownie block above through `parse()` and `layout()` and assert the exact grid.
+The values below were derived by hand from the reference image and are the
+contract.
 
 Two preparation rows, each colspan 6. Then 6 columns total: one for
 ingredients, five for operations, since `D = 4`.
@@ -165,7 +243,33 @@ Rows 2 through 9 emit no operation cells.
 If this test passes, the rendered table is correct by construction, because
 `render.ts` does nothing but translate the grid into elements.
 
-Beyond the golden test: parser tests for each error case, and the column
+### Second golden test: branching
+
+The caterpillar case never exercises two operations sharing a column, so the
+sauce-and-pasta block above is the second fixture. Its grid was likewise
+derived by hand. Root is `toss`, so `D = 2` and the table is 4 columns wide.
+
+| Operation | Depth | Column | Rowspan | First row |
+|---|---|---|---|---|
+| `simmer` | 2 | 1 | 2 | 1 |
+| `reduce` | 1 | 2 | 2 | 1 |
+| `boil` | 1 | 2 | 2 | 3 |
+| `toss` | 0 | 3 | 5 | 1 |
+
+| Row | Ingredient | Parent | Colspan |
+|---|---|---|---|
+| 1 | crushed tomatoes | `simmer` | 1 |
+| 2 | garlic | `simmer` | 1 |
+| 3 | spaghetti | `boil` | 2 |
+| 4 | salted water | `boil` | 2 |
+| 5 | grated parmesan | `toss` | 3 |
+
+`reduce` and `boil` both sit in column 2 and do not collide, because their
+subtrees own disjoint rows: `reduce` spans rows 1 to 2, `boil` spans rows 3 to
+4. That is the property this fixture exists to pin down, and the caterpillar
+fixture cannot reach it.
+
+Beyond the two golden tests: parser tests for each error case, and the column
 invariant asserted on every layout fixture.
 
 ## Cooking mode
@@ -191,11 +295,13 @@ renders a readable message in place of the table:
 | Case | Message |
 |---|---|
 | empty block | *Empty recipe block.* |
-| indentation not a multiple of the established unit | *Inconsistent indentation at line N.* |
-| tabs and spaces mixed for indentation | *Mixed tabs and spaces at line N.* |
-| a line indented more than one level deeper than its parent | *Unexpected indentation at line N.* |
-| more than one top-level item with children | *A recipe block holds one recipe; found N.* |
-| only preparation steps, no tree | *Recipe has no ingredients.* |
+| an ingredient before any operation | *Ingredient at line N has no operation above it.* |
+| an operation references an unknown section | *Unknown section "x" at line N.* |
+| a section is consumed more than once | *Section "x" is used twice.* |
+| a section other than the last is never consumed | *Section "x" is never used.* |
+| a section references itself, directly or via a cycle | *Circular reference to section "x".* |
+| two sections declared with the same name | *Duplicate section "x" at line N.* |
+| only preparation steps, no operation | *Recipe has no steps.* |
 
 ## Styling
 
@@ -214,7 +320,7 @@ ingredient text wraps rather than widening the column.
 deep would render fifteen columns and overflow horizontally. Accepted: the
 table wrapper scrolls horizontally, and real recipes rarely exceed six.
 
-**Reading order is inside-out.** The outline puts the final operation first,
-which is the reverse of cooking order. This was the accepted trade-off for
-having the indentation *be* the tree, with no reference syntax to resolve and
-no ambiguity to parse.
+**Two mechanisms instead of one.** Implicit chaining covers the common case and
+sections cover branching, where a nested outline would have needed a single
+uniform rule. Accepted: the second mechanism is inert until a recipe actually
+branches, and the first is what gets used every day.

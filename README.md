@@ -6,37 +6,65 @@ down the left, operations merging left to right until the finished dish.
 
 ## Syntax
 
-Write a `recipe` code block containing a nested list. Two rules govern the whole
-format:
+Write a `recipe` code block, top to bottom, in cooking order. No indentation,
+no nesting. Three rules:
 
-- an item **without** children is an **ingredient**, and becomes a row
-- an item **with** children is an **operation**, and becomes a merged cell
-
-A top-level item without children has nothing to consume, so it is treated as a
-**preparation step** and rendered as a full-width row at the top.
+- a line starting with `-` is an **ingredient**, and becomes a row
+- a line starting with `>` is a **preparation step**, rendered as a full-width
+  row at the top
+- any other line is an **operation**. It consumes the result of the operation
+  before it, plus the ingredients listed beneath it
 
 ````markdown
 ```recipe
-- Butter and flour an 8x8-in pan
-- Preheat oven to 350°F (170°C)
-- bake 350°F (170°C) 30 to 40 min
-  - fold in
-    - mix
-      - mix
-        - melt
-          - 4 oz (115 g) unsalted butter
-        - 1 cup (200 g) sugar
-        - 1/4 tsp. (2.5 mL) vanilla extract
-        - 1 shot (60 mL) fresh brewed espresso
-      - 2 large (100 g) eggs
-    - 1/2 cup (80 g) all-purpose flour
-    - 1/3 cup (80 g) cocoa powder
-    - 1/4 tsp. (1.3 g) baking soda
-    - 1/4 tsp. (1.5 g) table salt
+> Butter and flour an 8x8-in pan
+> Preheat oven to 350°F (170°C)
+
+melt
+- 4 oz (115 g) unsalted butter
+
+mix
+- 1 cup (200 g) sugar
+- 1/4 tsp. (2.5 mL) vanilla extract
+- 1 shot (60 mL) fresh brewed espresso
+
+mix
+- 2 large (100 g) eggs
+
+fold in
+- 1/2 cup (80 g) all-purpose flour
+- 1/3 cup (80 g) cocoa powder
+- 1/4 tsp. (1.3 g) baking soda
+- 1/4 tsp. (1.5 g) table salt
+
+bake 350°F (170°C) 30 to 40 min
 ```
 ````
 
 Quantities live in the ingredient text. The plugin never parses them.
+
+### Branches
+
+Most recipes are a single chain, and need nothing more than the above. When two
+components run in parallel, a `## name` line opens a **section**. Chaining stays
+inside a section, and an operation consumes sections by name.
+
+````markdown
+```recipe
+## sauce
+simmer
+- 400 g crushed tomatoes
+- 2 cloves garlic
+
+## pasta
+boil
+- 200 g spaghetti
+
+## assembly
+toss (sauce, pasta)
+- 30 g grated parmesan
+```
+````
 
 ## Cooking mode
 
