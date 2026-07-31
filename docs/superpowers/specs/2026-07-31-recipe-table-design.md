@@ -278,11 +278,15 @@ Clicking an operation cell toggles an `is-done` class that greys it out.
 Preparation rows are tickable too, since they are steps you perform. Ingredient
 cells are not: they are inputs, not actions.
 
-State lives in a `Map` scoped to the rendered block. It is never written to the
-note and never persisted, so it resets on reload. This was chosen deliberately
-over `data.json`: persisting it would leave stale keys behind whenever a note
-is renamed or deleted, and `data.json` is synced by `obsidian-git`, so every
-tick would show up as vault churn.
+The tick lives on the cell element itself, as a class. An earlier draft of this
+spec put it in a `Map` scoped to the block, which turned out to be a redundant
+second copy: the state is meant to last exactly as long as the rendered table,
+and Obsidian discards the element and the state together on re-render.
+
+Either way it is never written to the note and never persisted, which was the
+deliberate choice over `data.json`: persisting would leave stale keys behind
+whenever a note is renamed or deleted, and `data.json` is synced by
+`obsidian-git`, so every tick would show up as vault churn.
 
 Cells are given `role="button"` and `tabindex="0"`, and respond to Enter and
 Space as well as click.
@@ -295,24 +299,61 @@ renders a readable message in place of the table:
 | Case | Message |
 |---|---|
 | empty block | *Empty recipe block.* |
-| an ingredient before any operation | *Ingredient at line N has no operation above it.* |
-| an operation references an unknown section | *Unknown section "x" at line N.* |
-| a section is consumed more than once | *Section "x" is used twice.* |
-| a section other than the last is never consumed | *Section "x" is never used.* |
-| a section references itself, directly or via a cycle | *Circular reference to section "x".* |
-| two sections declared with the same name | *Duplicate section "x" at line N.* |
 | only preparation steps, no operation | *Recipe has no steps.* |
+| an ingredient before any operation | *Ingredient at line N has no operation above it.* |
+| an operation with no chain, no reference and no ingredients | *Step "x" at line N has nothing to work on.* |
+| an operation or ingredient before the first `##` | *Operation at line N is outside any section.* |
+| two sections declared with the same name | *Duplicate section "x" at line N.* |
+| a `##` line with no name | *Unnamed section at line N.* |
+| a section containing no operation | *Section "x" at line N has no steps.* |
+| a reference to a name that is not a section | *Unknown section "x" at line N.* |
+| a reference to a section declared later | *Section "x" is used before it is made, at line N.* |
+| a section referencing itself | *Section "x" refers to itself at line N.* |
+| a section consumed more than once | *Section "x" is used twice.* |
+| a section other than the last never consumed | *Section "x" is never used.* |
+| any other step whose result nobody consumes | *Step "x" at line N leads nowhere.* |
+
+Requiring every reference to point at an earlier section makes cycles
+unreachable, so there is no cycle detection: a loop always shows up first as a
+forward reference.
+
+The last two rows are one rule seen from two sides. Every operation except the
+root must be consumed exactly once, which catches a forgotten component whether
+or not it happens to be a section's result.
+
+One case is deliberately *not* an error. A trailing parenthesised group where
+no name is a section stays literal text, so `rest (30 min)` renders as written
+rather than being reported as an unknown section. That is also why a typo is
+only caught when at least one sibling name resolves: in `toss (sauce, psata)`
+the group is clearly an input list, so `psata` is reported.
 
 ## Styling
 
-`src/styles.css`, scoped under a `.recipe-table` root class. The reference
-image's green rules are expressed through Obsidian theme variables rather than
-literal colours, so the table holds up in both light and dark themes:
-`--color-green` for borders, `--background-primary` for cells,
-`--text-muted` for ticked-off operations.
+`src/styles.css`, scoped under a `.recipe-table` root class.
 
-Operation cells centre their text both ways. Ingredient cells align left. Long
-ingredient text wraps rather than widening the column.
+The table takes the theme's own table colours rather than the reference image's
+green rules. Green was tried first and rejected on sight: inside a vault where
+every other table is neutral, a coloured grid reads as decoration rather than
+structure. Borders use `--table-border-color`, with a heavier 2px outline
+around the table so the grid closes off as one object.
+
+Operation cells centre their text horizontally and vertically. Vertical
+centring is not cosmetic here: a cell spanning nine rows is unreadable pinned to
+its top edge. Ingredient cells align left, and long ingredient text wraps rather
+than widening the column.
+
+Specificity is the least obvious constraint in the plugin, and it cost two
+rounds of debugging. Obsidian and themes style reading-view cells through a
+stack of selectors, the strongest being
+`.markdown-preview-view td:first-child` at (0,2,1). A two-class rule loses to
+it, which shows up as ingredients flattened against the left edge while every
+other side keeps its padding. Cell rules therefore go through
+`.recipe-table__grid td.recipe-table__cell` at (0,3,1), with the first-column
+reset adding a pseudo-class on top.
+
+The lesson generalises: when a style silently fails to apply here, read the
+computed value and enumerate the matching rules rather than guessing at the
+cascade.
 
 ## Risks
 
