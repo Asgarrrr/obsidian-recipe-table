@@ -1,3 +1,4 @@
+import { searchTermFor } from "./ingredient";
 import type { Cell, Grid } from "./types";
 
 /**
@@ -39,7 +40,16 @@ function appendRow(
 		// A span of 1 is the default, so writing it out would only add noise.
 		if (cell.colspan > 1) td.setAttribute("colspan", String(cell.colspan));
 		if (cell.rowspan > 1) td.setAttribute("rowspan", String(cell.rowspan));
-		if (isTickable(cell)) td.setAttribute("data-tickable", "");
+
+		if (isTickable(cell)) {
+			td.setAttribute("data-tickable", "");
+		} else {
+			const term = searchTermFor(cell.text);
+			if (term !== "") {
+				td.setAttribute("data-search-term", term);
+				td.setAttribute("title", `Search the vault for “${term}”`);
+			}
+		}
 
 		row.appendChild(td);
 	}

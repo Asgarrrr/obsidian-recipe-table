@@ -3,6 +3,7 @@ import { enableCookingMode } from "../src/cooking";
 import { layout } from "../src/layout";
 import { parse } from "../src/parse";
 import { renderError, renderTable } from "../src/render";
+import { enableIngredientSearch } from "../src/search";
 import { BROWNIE } from "./fixtures";
 
 function renderFixture(source = BROWNIE): HTMLElement {
@@ -212,6 +213,54 @@ describe("cell renderer injection", () => {
 		const first = wrapped.querySelector(".recipe-table__cell");
 		expect(first?.querySelector("a.internal-link")).not.toBeNull();
 		expect(first?.textContent).toBe("Butter and flour an 8x8-in pan");
+	});
+});
+
+describe("ingredient search", () => {
+	test("every ingredient carries a searchable term, stripped of quantity", () => {
+		const terms = Array.from(table.querySelectorAll("[data-search-term]")).map(
+			(el) => el.getAttribute("data-search-term"),
+		);
+
+		expect(terms).toEqual([
+			"unsalted butter",
+			"sugar",
+			"vanilla extract",
+			"fresh brewed espresso",
+			"eggs",
+			"all-purpose flour",
+			"Hershey's cocoa powder",
+			"baking soda",
+			"table salt",
+		]);
+	});
+
+	test("operations and preparation steps are not searchable", () => {
+		for (const cell of Array.from(table.querySelectorAll("[data-tickable]"))) {
+			expect(cell.hasAttribute("data-search-term")).toBe(false);
+		}
+	});
+
+	test("clicking an ingredient searches for its term", () => {
+		const searched: string[] = [];
+		enableIngredientSearch(table, (term) => searched.push(term));
+
+		const cell = table.querySelector("[data-search-term]") as HTMLElement;
+		cell.click();
+
+		expect(searched).toEqual(["unsalted butter"]);
+	});
+
+	test("Enter searches too, and an unrelated key does not", () => {
+		const searched: string[] = [];
+		enableIngredientSearch(table, (term) => searched.push(term));
+		const cell = table.querySelector("[data-search-term]") as HTMLElement;
+
+		cell.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+		expect(searched).toHaveLength(0);
+
+		cell.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		expect(searched).toEqual(["unsalted butter"]);
 	});
 });
 

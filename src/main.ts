@@ -11,6 +11,7 @@ import { layout } from "./layout";
 import { parse } from "./parse";
 import { type CellRenderer, renderError, renderTable } from "./render";
 import { scaffoldRecipeBlock } from "./scaffold";
+import { enableIngredientSearch } from "./search";
 
 const RECIPE_BLOCK_LANGUAGE = "recipe";
 
@@ -41,6 +42,7 @@ export default class RecipeTablePlugin extends Plugin {
 					this.markdownCell(el, ctx),
 				);
 				enableCookingMode(table);
+				enableIngredientSearch(table, (term) => this.searchVault(term));
 			},
 		);
 
@@ -56,6 +58,35 @@ export default class RecipeTablePlugin extends Plugin {
 				editor.replaceSelection(scaffoldRecipeBlock(selection));
 			},
 		});
+	}
+
+	/**
+	 * Open the vault search on an ingredient.
+	 *
+	 * `openGlobalSearch` is not part of the published API, so it is reached
+	 * defensively: a user can disable the core Search plugin, and a future
+	 * Obsidian could move this. The term is quoted to search as a phrase; the
+	 * query lands in the search box editable, which is the point — the term is
+	 * a guess at where the quantity ends, and loosening it is one keystroke.
+	 */
+	private searchVault(term: string): void {
+		const search = (
+			this.app as unknown as {
+				internalPlugins?: {
+					getPluginById(id: string): {
+						instance?: { openGlobalSearch?: (query: string) => void };
+					} | null;
+				};
+			}
+		).internalPlugins?.getPluginById("global-search");
+
+		const instance = search?.instance;
+		if (typeof instance?.openGlobalSearch !== "function") {
+			new Notice("Enable the Search core plugin to look up ingredients.");
+			return;
+		}
+
+		instance.openGlobalSearch(`"${term}"`);
 	}
 
 	/**

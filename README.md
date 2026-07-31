@@ -105,13 +105,20 @@ It does not try to guess which step consumes which ingredient. A line like
 heuristic sure enough to build the tree would sometimes build it wrong without
 saying so.
 
-## Ingredients as links
+## Looking an ingredient up
 
-An ingredient can be a link. Cell text goes through Obsidian's own markdown
-renderer, so `- 250 g of [[Mascarpone]]` gives you a working link with a hover
-preview, and the ingredient note gets a backlink from every recipe using it.
+Click an ingredient to search your vault for it. The query drops the quantity,
+so `400 g of minced beef` searches for `"minced beef"` and turns up every other
+recipe using it.
 
-Clicking a link inside a step follows the link rather than ticking the step off.
+This needs no setup, which is the point — it works on the vault you already
+have rather than on one where you have patiently written a note per ingredient.
+The query lands in the search box editable, because the plugin is guessing at
+where the quantity ends and loosening a guess should cost one keystroke.
+
+If you *do* keep ingredient notes, a link works too: cell text goes through
+Obsidian's own markdown renderer, so `- 250 g of [[Mascarpone]]` gives a real
+link with a hover preview. Clicking a link follows it rather than searching.
 
 ## Cooking mode
 
@@ -137,6 +144,55 @@ Unknown section "psata" at line 12.
 Note that a trailing group in parentheses is only read as a list of sections
 when at least one name inside is one. `rest (30 min)` and
 `bake 350°F (170°C) 30 to 40 min` stay literal text.
+
+## A complete example
+
+Lasagne uses everything at once: two preparation steps, three components built
+separately, an assembly step that consumes two of them plus fresh ingredients,
+and two operations sharing a column because they sit at the same depth in
+different branches.
+
+````markdown
+```recipe
+> Preheat the oven to 350°F (180°C)
+> Butter a baking dish
+
+## ragù
+fry
+- 1 onion, diced
+- 1 carrot, diced
+- 2 tbsp olive oil
+- 400 g minced beef
+
+simmer 45 min uncovered
+- 400 g crushed tomatoes
+- 150 ml red wine
+- salt, pepper, bay leaf
+
+## béchamel
+whisk off the heat
+- 50 g melted butter
+- 50 g flour
+- 600 ml milk
+- 1 pinch of nutmeg
+
+## assembly
+layer (ragù, béchamel)
+- 250 g lasagne sheets
+
+scatter over
+- 80 g grated parmesan
+
+bake 35 min at 350°F (180°C)
+```
+````
+
+![Lasagne rendered as a nested table](docs/screenshots/lasagne.png)
+
+Read it right to left and the structure falls out: `simmer` and `whisk` sit in
+the same column without touching, because the ragù owns the top rows and the
+béchamel the ones below. `layer` then spans both, plus the pasta sheets it adds
+itself.
 
 ## Install
 

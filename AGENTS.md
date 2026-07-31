@@ -20,6 +20,8 @@ Engineers table.
 | `src/render.ts` | grid → `<table>`, and the error box | `types`, DOM |
 | `src/cooking.ts` | click-to-tick on operations and prep rows | DOM |
 | `src/scaffold.ts` | pasted prose → a draft `recipe` block | nothing |
+| `src/ingredient.ts` | ingredient text → a vault search term | nothing |
+| `src/search.ts` | click an ingredient to look it up | DOM |
 | `src/main.ts` | block processor, command, markdown cell renderer | all |
 | `src/styles.css` | copied to the repo root on build | — |
 
@@ -45,6 +47,7 @@ out of `render.ts` — do not replace it with a direct import.
 | Render a user-facing error | `renderError()` | `src/render.ts` |
 | Put markup in a cell | the `CellRenderer` parameter | `src/render.ts` |
 | Turn pasted prose into a block | `scaffoldRecipeBlock()` | `src/scaffold.ts` |
+| Strip a quantity off an ingredient | `searchTermFor()` | `src/ingredient.ts` |
 | Recipe fixtures | `BROWNIE`, `SAUCE_AND_PASTA`, `MAPLE_COFFEE` | `tests/fixtures.ts` |
 | Assert a grid is geometrically sound | `assertFullWidth()` | `tests/layout.test.ts` |
 | A DOM under `bun test` | already registered | `tests/setup.ts` |
@@ -68,6 +71,12 @@ When you build something reusable, add it here in the same change.
   heuristic confident enough to build the tree gets it wrong silently — "pour in
   3-4 oz of your milk" carries a quantity and is still a step. It converts the
   typing, not the thinking.
+- `ingredient.ts` **is** allowed to guess, and that is not a contradiction: a
+  wrong search term costs a broader search the user then edits, while a wrong
+  tree would be silently wrong. Guess where a mistake is visible and cheap.
+- `openGlobalSearch` is not in the published API. It is reached through a narrow
+  local type and a runtime check, with a Notice when the core Search plugin is
+  off. Do not widen that cast into a shared helper.
 - Tests live in `tests/`, named after the module they cover.
 
 ## Driving Obsidian from the CLI
