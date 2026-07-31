@@ -138,15 +138,21 @@ function buildSections(
 }
 
 /**
- * Wire each step to what it consumes. Ingredients are already attached, and a
- * chained or referenced result is spliced in ahead of them so that row order
- * follows the running mixture rather than the ingredients written last.
+ * Wire each step to what it consumes.
+ *
+ * A step always inherits the previous step's result, and references add to that
+ * rather than replace it. Pouring a separately made coffee into a glass that
+ * already holds ice and milk is one step consuming two things, and an earlier
+ * design where a reference cancelled the chain silently dropped the ice.
+ *
+ * Order is running mixture, then references, then the ingredients written under
+ * the step, which is the order those things reach the pan.
  */
 function wire(sections: Section[], sectionNames: ReadonlySet<string>): void {
 	const resultOf = new Map<string, { section: Section; op: Operation }>();
 	const consumed = new Map<Operation, number>();
 
-	sections.forEach((section, sectionIndex) => {
+	for (const section of sections) {
 		const last = section.steps[section.steps.length - 1];
 		if (!last) {
 			fail(`Section "${section.name}" at line ${section.n} has no steps.`);
@@ -154,6 +160,12 @@ function wire(sections: Section[], sectionNames: ReadonlySet<string>): void {
 
 		section.steps.forEach((step, stepIndex) => {
 			const upstream: Operation[] = [];
+
+			if (stepIndex > 0) {
+				const previous = section.steps[stepIndex - 1] as Step;
+				consumed.set(previous.op, (consumed.get(previous.op) ?? 0) + 1);
+				upstream.push(previous.op);
+			}
 
 			for (const name of step.refs) {
 				if (!sectionNames.has(name)) {
@@ -180,12 +192,6 @@ function wire(sections: Section[], sectionNames: ReadonlySet<string>): void {
 				upstream.push(target.op);
 			}
 
-			if (step.refs.length === 0 && stepIndex > 0) {
-				const previous = section.steps[stepIndex - 1] as Step;
-				consumed.set(previous.op, (consumed.get(previous.op) ?? 0) + 1);
-				upstream.push(previous.op);
-			}
-
 			step.op.inputs = [...upstream, ...step.op.inputs];
 
 			if (step.op.inputs.length === 0) {
@@ -198,23 +204,17 @@ function wire(sections: Section[], sectionNames: ReadonlySet<string>): void {
 		if (section.name !== null) {
 			resultOf.set(section.name, { section, op: last.op });
 		}
-		void sectionIndex;
-	});
+	}
 
+	// Chaining consumes every step but the last of each section, so the only
+	// result that can go unused is a whole section nobody referenced.
 	const root = (sections[sections.length - 1] as Section).steps.slice(-1)[0]
 		?.op;
 	for (const section of sections) {
-		for (const step of section.steps) {
-			if (step.op === root) continue;
-			if ((consumed.get(step.op) ?? 0) > 0) continue;
-			const isSectionResult =
-				section.name !== null &&
-				step === section.steps[section.steps.length - 1];
-			if (isSectionResult) {
-				fail(`Section "${section.name}" is never used.`);
-			}
-			fail(`Step "${step.op.text}" at line ${step.n} leads nowhere.`);
-		}
+		const result = section.steps[section.steps.length - 1] as Step;
+		if (result.op === root) continue;
+		if ((consumed.get(result.op) ?? 0) > 0) continue;
+		fail(`Section "${section.name}" is never used.`);
 	}
 }
 

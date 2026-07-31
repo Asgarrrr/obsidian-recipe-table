@@ -8,18 +8,17 @@
 # npm
 node_modules
 
-# Don't include the compiled main.js file in the repo.
-# They should be uploaded to GitHub releases instead.
-main.js
+# Build artifacts, uploaded to GitHub releases rather than committed.
+# Anchored to the root: an unanchored `styles.css` also swallows the source
+# at src/styles.css, which would ship the plugin with no stylesheet at all.
+/main.js
+/styles.css
 
 # Exclude sourcemaps
 *.map
 
 # TypeScript build info
 *.tsbuildinfo
-
-# Built styles (source is in src/styles.css)
-styles.css
 
 # Environment (vault path, etc.)
 .env

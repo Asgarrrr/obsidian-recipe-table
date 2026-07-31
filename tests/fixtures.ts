@@ -1,6 +1,6 @@
 /**
- * The two blocks the design spec derives its golden grids from. Kept here so
- * the parser and layout suites assert against the same source text.
+ * Blocks the design spec derives its golden grids from, kept here so the parser
+ * and layout suites assert against the same source text.
  */
 
 /** Cooking for Engineers' brownie: a pure chain, no sections. */
@@ -45,4 +45,29 @@ boil
 ## assembly
 toss (sauce, pasta)
 - 30 g grated parmesan
+`.trim();
+
+/**
+ * Salted maple butter coffee. The assembly chain is already running when the
+ * coffee is folded in, so `pour on top (coffee)` has to consume both the glass
+ * of ice and milk and the referenced section. This is the fixture that pins
+ * references down as additive rather than replacing the chain.
+ */
+export const MAPLE_COFFEE = `
+## coffee
+froth till butter dissolved
+- 1 lungo, hot
+- 1 tsp butter
+- 0.5 oz (15 ml) maple syrup
+- pinch of salt
+
+## assembly
+combine
+- ice
+- 3-4 oz (90-120 ml) milk of choice
+
+pour on top (coffee)
+
+sprinkle
+- pinch of salt
 `.trim();

@@ -1,18 +1,23 @@
 # Recipe Table
 
-An Obsidian plugin that renders a recipe outline as a nested table, in the
-[Cooking for Engineers](https://www.cookingforengineers.com/) style: ingredients
+An Obsidian plugin that renders a recipe as a nested table, in the style
+[Cooking for Engineers](https://www.cookingforengineers.com/) uses: ingredients
 down the left, operations merging left to right until the finished dish.
 
-## Syntax
+![A brownie recipe rendered as a nested table](docs/screenshots/brownie.png)
 
-Write a `recipe` code block, top to bottom, in cooking order. No indentation,
-no nesting. Three rules:
+A recipe written as prose hides its shape. The same recipe as a table shows at a
+glance what combines with what, and in which order — which things wait, and
+which happen together.
+
+## Writing a recipe
+
+Write a `recipe` code block, top to bottom, in the order you actually cook. No
+indentation, no nesting. Three rules:
 
 - a line starting with `-` is an **ingredient**, and becomes a row
-- a line starting with `>` is a **preparation step**, rendered as a full-width
-  row at the top
-- any other line is an **operation**. It consumes the result of the operation
+- a line starting with `>` is a **preparation step**, rendered full width on top
+- any other line is an **operation**: it takes the result of the operation
   before it, plus the ingredients listed beneath it
 
 ````markdown
@@ -41,67 +46,98 @@ bake 350°F (170°C) 30 to 40 min
 ```
 ````
 
-Quantities live in the ingredient text. The plugin never parses them.
+Quantities stay in the ingredient text. The plugin never parses them, so write
+them however you like — fractions, ranges, two unit systems at once.
 
-### Branches
+Blank lines are for you, not the parser. An operation with no ingredients under
+it, like `bake` above, simply carries the previous result forward.
 
-Most recipes are a single chain, and need nothing more than the above. When two
-components run in parallel, a `## name` line opens a **section**. Chaining stays
-inside a section, and an operation consumes sections by name.
+## Recipes with more than one component
+
+Most recipes are a single chain. When two components run in parallel, a
+`## name` line opens a **section**. Chaining stays inside a section, and an
+operation pulls in other sections by name.
+
+A reference **adds to** the chain rather than replacing it. Below, `pour on top`
+consumes both the glass it already filled with ice and milk, and the coffee
+frothed separately:
 
 ````markdown
 ```recipe
-## sauce
-simmer
-- 400 g crushed tomatoes
-- 2 cloves garlic
-
-## pasta
-boil
-- 200 g spaghetti
+## coffee
+froth till butter dissolved
+- 1 lungo, hot
+- 1 tsp butter
+- 0.5 oz (15 ml) maple syrup
+- pinch of salt
 
 ## assembly
-toss (sauce, pasta)
-- 30 g grated parmesan
+combine
+- ice
+- 3-4 oz (90-120 ml) milk of choice
+
+pour on top (coffee)
+
+sprinkle
+- pinch of salt
 ```
 ````
 
+![A coffee recipe with two branches merging](docs/screenshots/coffee.png)
+
+Each section other than the last must be used exactly once. A section nobody
+uses is an ingredient you forgot, and the plugin says so instead of quietly
+dropping it.
+
 ## Cooking mode
 
-Click any operation cell to grey it out and track where you are during cooking.
-The state is held in memory for the lifetime of the rendered block: it is never
-written to your notes and never persisted, so it resets when you reload.
+Click any operation or preparation step to grey it out and keep your place while
+you cook. Cells are reachable by keyboard and respond to Enter and Space.
+
+The state lives only as long as the rendered table. It is never written to your
+notes and never persisted, so it resets when the note re-renders and leaves no
+trace in your vault or your git history.
+
+## When a block is wrong
+
+A malformed block never breaks the note. It renders a message in place of the
+table, naming the line:
+
+```
+Ingredient at line 4 has no operation above it.
+Section "sauce" is never used.
+Unknown section "psata" at line 12.
+```
+
+Note that a trailing group in parentheses is only read as a list of sections
+when at least one name inside is one. `rest (30 min)` and
+`bake 350°F (170°C) 30 to 40 min` stay literal text.
+
+## Install
+
+Not yet in the community plugin list. To install manually, download `main.js`,
+`manifest.json` and `styles.css` from a
+[release](https://github.com/Asgarrrr/obsidian-recipe-table/releases) into
+`<vault>/.obsidian/plugins/recipe-table/`, then enable the plugin in
+**Settings → Community plugins**.
 
 ## Development
 
 ```bash
 bun install
 bun run dev        # build, watch, hot reload
-bun test           # unit tests
+bun test
 bun run type-check
 bun run lint
 ```
 
-The plugin lives directly inside the vault at
-`.obsidian/plugins/recipe-table/`, so no symlink step is needed.
+`parse` and `layout` import neither Obsidian nor the DOM, which is what makes
+the table geometry unit-testable; the golden grids in `tests/layout.test.ts`
+were derived by hand from the original Cooking for Engineers table.
 
-## Project structure
+`docs/design/recipe-table.md` explains the tree-to-grid algorithm and why the
+syntax reads in cooking order rather than as a nested outline.
 
-```
-src/
-  parse.ts     # block text -> tree, or a parse error
-  layout.ts    # tree -> grid model (rows, colspan, rowspan)
-  render.ts    # grid model -> <table>
-  cooking.ts   # click-to-tick behaviour
-  types.ts     # shared shapes
-  main.ts      # registers the block processor
-  styles.css   # plugin styles (copied to root on build)
-```
+## Licence
 
-`parse.ts` and `layout.ts` depend on neither Obsidian nor the DOM, which is what
-makes the table geometry fully unit-testable.
-
-## Resources
-
-- [Markdown post processing](https://docs.obsidian.md/Plugins/Editor/Markdown+post+processing)
-- [Obsidian Plugin API](https://github.com/obsidianmd/obsidian-api)
+0BSD. See [LICENSE](LICENSE).

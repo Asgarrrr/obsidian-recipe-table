@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parse } from "../src/parse";
 import type { Operation, RecipeNode } from "../src/types";
-import { BROWNIE, SAUCE_AND_PASTA } from "./fixtures";
+import { BROWNIE, MAPLE_COFFEE, SAUCE_AND_PASTA } from "./fixtures";
 
 function ok(source: string) {
 	const result = parse(source);
@@ -93,7 +93,7 @@ describe("preparation steps", () => {
 
 describe("parenthesised text", () => {
 	// The reference recipe ends on `bake 350°F (170°C) 30 to 40 min`, so a
-	// trailing group is only an input list when every name inside is a section.
+	// trailing group only counts as an input list when a name inside resolves.
 	test("a unit in parentheses is not read as an input list", () => {
 		const root = ok(BROWNIE).root;
 		expect(root.text).toBe("bake 350°F (170°C) 30 to 40 min");
@@ -131,6 +131,32 @@ describe("sections", () => {
 		const root = ok(SAUCE_AND_PASTA).root;
 		const boil = root.inputs.filter(isOperation).find((o) => o.text === "boil");
 		expect(boil?.inputs.every((i) => i.kind === "ingredient")).toBe(true);
+	});
+
+	test("a reference adds to the running chain instead of replacing it", () => {
+		// `pour on top (coffee)` sits mid-chain: dropping the ice and milk it
+		// already had would silently lose two ingredients from the table.
+		const root = ok(MAPLE_COFFEE).root;
+		const pour = root.inputs
+			.filter(isOperation)
+			.find((o) => o.text === "pour on top");
+
+		expect(pour?.inputs.filter(isOperation).map((o) => o.text)).toEqual([
+			"combine",
+			"froth till butter dissolved",
+		]);
+	});
+
+	test("keeps every ingredient of a chain that takes a reference", () => {
+		expect(leafTexts(ok(MAPLE_COFFEE).root)).toEqual([
+			"ice",
+			"3-4 oz (90-120 ml) milk of choice",
+			"1 lungo, hot",
+			"1 tsp butter",
+			"0.5 oz (15 ml) maple syrup",
+			"pinch of salt",
+			"pinch of salt",
+		]);
 	});
 });
 
@@ -191,6 +217,22 @@ describe("errors", () => {
 	test("operation outside any section", () => {
 		expect(err("melt\n- butter\n\n## a\nboil\n- water")).toMatch(
 			/outside any section/i,
+		);
+	});
+
+	test("unnamed section", () => {
+		expect(err("##\nboil\n- water")).toMatch(/unnamed section at line 1/i);
+	});
+
+	test("section with no steps", () => {
+		expect(err("## a\n\n## b\nboil\n- water")).toMatch(
+			/section "a" at line 1 has no steps/i,
+		);
+	});
+
+	test("section referring to itself", () => {
+		expect(err("## a\nboil\n- water\n\n## b\nmix (b)\n- salt")).toMatch(
+			/section "b" refers to itself/i,
 		);
 	});
 });

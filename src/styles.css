@@ -1,0 +1,96 @@
+/*
+ * The table borrows the theme's native table colours. Only what the layout
+ * genuinely needs is set here: operations span many rows, so they have to be
+ * centred and fully outlined, and ticked steps need a state.
+ *
+ * Specificity is the tricky part. Obsidian and themes style reading-view cells
+ * through several selectors, the strongest being
+ * `.markdown-preview-view td:first-child` at (0,2,1) — which silently wins over
+ * a two-class rule and flattens the left padding of every ingredient. Cell
+ * rules below therefore go through `.recipe-table__grid td.recipe-table__cell`
+ * at (0,3,1), and the first-child reset adds a pseudo-class on top.
+ */
+
+.recipe-table {
+	overflow-x: auto;
+	margin: 1em 0;
+}
+
+.recipe-table .recipe-table__grid {
+	--recipe-rule: var(--table-border-color, var(--background-modifier-border));
+
+	border-collapse: collapse;
+	/* A heavier outline closes the table off, so the grid reads as one object. */
+	border: 2px solid var(--recipe-rule);
+}
+
+/*
+ * The theme only rules some edges of a cell, which is enough for a plain grid
+ * but not for one built on spans: without a full box, a cell covering nine rows
+ * loses the outline that shows what it covers.
+ */
+.recipe-table .recipe-table__grid td.recipe-table__cell {
+	border: 1px solid var(--recipe-rule);
+	padding: 0.55em 0.85em;
+}
+
+/* The theme flushes the first column to the table edge; recipes need it inset. */
+.recipe-table .recipe-table__grid td.recipe-table__cell:first-child {
+	padding-inline-start: 0.85em;
+}
+
+.recipe-table .recipe-table__grid td.recipe-table__cell--ingredient {
+	text-align: left;
+	vertical-align: middle;
+	/*
+	 * A deep recipe gives the operations many columns and squeezes the
+	 * ingredients into a ribbon. The floor is deliberately modest: enough to
+	 * stop a quantity breaking over four lines, not so much that it pushes an
+	 * otherwise-fitting table into the horizontal scroll.
+	 */
+	min-width: 8em;
+}
+
+.recipe-table .recipe-table__grid td.recipe-table__cell--operation,
+.recipe-table .recipe-table__grid td.recipe-table__cell--prep {
+	text-align: center;
+	/* Centring is what makes a cell spanning nine rows readable. */
+	vertical-align: middle;
+}
+
+.recipe-table .recipe-table__grid td.recipe-table__cell--prep {
+	font-weight: 600;
+}
+
+.recipe-table .recipe-table__grid td.recipe-table__cell[data-tickable] {
+	cursor: pointer;
+	user-select: none;
+}
+
+.recipe-table .recipe-table__grid td.recipe-table__cell[data-tickable]:hover {
+	background: var(--background-modifier-hover);
+}
+
+.recipe-table
+	.recipe-table__grid
+	td.recipe-table__cell[data-tickable]:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+.recipe-table .recipe-table__grid td.recipe-table__cell.is-done {
+	color: var(--text-muted);
+	text-decoration: line-through;
+	opacity: 0.6;
+}
+
+.recipe-table-error {
+	margin: 1em 0;
+	padding: 0.75em 1em;
+	border-left: 3px solid var(--text-error);
+	border-radius: 4px;
+	background: var(--background-secondary);
+	color: var(--text-error);
+	font-family: var(--font-monospace);
+	font-size: 0.9em;
+}

@@ -86,6 +86,13 @@ section and never crosses a section boundary. A section's result is the result
 of its last operation, and carries the section's name. An operation consumes
 sections by listing them in parentheses.
 
+**A reference adds to the chain rather than replacing it.** An operation always
+inherits the previous step's result, and named sections arrive alongside it.
+This matters more than it sounds: pouring a separately made coffee into a glass
+that already holds ice and milk is one step consuming two things. An earlier
+version of this design had a reference cancel the chain, which silently dropped
+the ice and the milk from the table.
+
 ````markdown
 ```recipe
 ## sauce
@@ -311,15 +318,16 @@ renders a readable message in place of the table:
 | a section referencing itself | *Section "x" refers to itself at line N.* |
 | a section consumed more than once | *Section "x" is used twice.* |
 | a section other than the last never consumed | *Section "x" is never used.* |
-| any other step whose result nobody consumes | *Step "x" at line N leads nowhere.* |
 
 Requiring every reference to point at an earlier section makes cycles
 unreachable, so there is no cycle detection: a loop always shows up first as a
 forward reference.
 
-The last two rows are one rule seen from two sides. Every operation except the
-root must be consumed exactly once, which catches a forgotten component whether
-or not it happens to be a section's result.
+Because chaining is unconditional, every step but the last of each section is
+consumed by the step after it. The only result that can go unused is therefore
+a whole section nobody referenced, which is why one check covers it. An earlier
+draft also carried a *step leads nowhere* error for orphaned mid-section steps;
+making references additive removed the only way to produce one.
 
 One case is deliberately *not* an error. A trailing parenthesised group where
 no name is a section stays literal text, so `rest (30 min)` renders as written
