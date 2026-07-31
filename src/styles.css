@@ -94,3 +94,38 @@
 	font-family: var(--font-monospace);
 	font-size: 0.9em;
 }
+
+/*
+ * Cooking happens with a phone on the worktop, so the touch case is the real
+ * one. A ticked cell has to clear the 44px tap target every platform asks for;
+ * text plus the desktop padding lands at 34px.
+ */
+@media (pointer: coarse) {
+	.recipe-table .recipe-table__grid td.recipe-table__cell[data-tickable] {
+		/* On a table cell `height` is a floor, so tall spans keep their size. */
+		height: 44px;
+	}
+}
+
+body.is-mobile
+	.recipe-table
+	.recipe-table__grid
+	td.recipe-table__cell[data-tickable] {
+	height: 44px;
+}
+
+/*
+ * The ingredient column keeps its width on a phone. Narrowing it was tried and
+ * reverted: any recipe deeper than three steps scrolls horizontally on a phone
+ * whatever we do, so trading readable ingredients for a few saved pixels buys
+ * nothing. Only the horizontal padding gives ground.
+ */
+@media (max-width: 600px) {
+	.recipe-table .recipe-table__grid td.recipe-table__cell {
+		padding-inline: 0.6em;
+	}
+
+	.recipe-table .recipe-table__grid td.recipe-table__cell:first-child {
+		padding-inline-start: 0.6em;
+	}
+}

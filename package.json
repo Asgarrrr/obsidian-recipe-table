@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-recipe-table",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Renders recipes as nested Cooking for Engineers tables.",
 	"main": "src/main.ts",
 	"type": "module",

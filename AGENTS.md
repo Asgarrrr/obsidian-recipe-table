@@ -19,15 +19,22 @@ Engineers table.
 | `src/layout.ts` | tree → grid geometry (colspan, rowspan) | `types` |
 | `src/render.ts` | grid → `<table>`, and the error box | `types`, DOM |
 | `src/cooking.ts` | click-to-tick on operations and prep rows | DOM |
-| `src/main.ts` | registers the `recipe` block processor | all |
+| `src/scaffold.ts` | pasted prose → a draft `recipe` block | nothing |
+| `src/main.ts` | block processor, command, markdown cell renderer | all |
 | `src/styles.css` | copied to the repo root on build | — |
 
 Data flow is one way: `parse → layout → render → cooking`. Nothing calls back
 into an earlier stage.
 
-**`main.ts` is the only module that imports Obsidian.** `parse` and `layout`
-touch neither Obsidian nor the DOM; `render` and `cooking` use plain DOM against
-`ownerDocument`. That is what makes all four unit-testable. Keep it that way.
+**`main.ts` is the only module that imports Obsidian.** `parse`, `layout` and
+`scaffold` touch neither Obsidian nor the DOM; `render` and `cooking` use plain
+DOM against `ownerDocument`. That is what makes all five unit-testable. Keep it
+that way.
+
+`renderTable` takes an optional `CellRenderer`. It defaults to plain text, and
+`main.ts` injects one backed by `MarkdownRenderer` so `[[Mascarpone]]` becomes a
+real link with a hover preview. That parameter is the seam that keeps Obsidian
+out of `render.ts` — do not replace it with a direct import.
 
 ## Don't recreate — it already exists
 
@@ -36,6 +43,8 @@ touch neither Obsidian nor the DOM; `render` and `cooking` use plain DOM against
 | Walk a tree's leaves in row order | `leaves()` | `src/parse.ts` |
 | Report a parse problem | `fail()` | `src/parse.ts` |
 | Render a user-facing error | `renderError()` | `src/render.ts` |
+| Put markup in a cell | the `CellRenderer` parameter | `src/render.ts` |
+| Turn pasted prose into a block | `scaffoldRecipeBlock()` | `src/scaffold.ts` |
 | Recipe fixtures | `BROWNIE`, `SAUCE_AND_PASTA`, `MAPLE_COFFEE` | `tests/fixtures.ts` |
 | Assert a grid is geometrically sound | `assertFullWidth()` | `tests/layout.test.ts` |
 | A DOM under `bun test` | already registered | `tests/setup.ts` |
@@ -55,7 +64,18 @@ When you build something reusable, add it here in the same change.
 - The table takes the theme's own colours. A green grid matching the original
   Cooking for Engineers artwork was tried and rejected: in a vault where every
   other table is neutral it reads as decoration rather than structure.
+- `scaffold.ts` never guesses which step consumes which ingredient. Any
+  heuristic confident enough to build the tree gets it wrong silently — "pour in
+  3-4 oz of your milk" carries a quantity and is still a step. It converts the
+  typing, not the thinking.
 - Tests live in `tests/`, named after the module they cover.
+
+## Driving Obsidian from the CLI
+
+`obsidian eval` drifts into a detached renderer context after `setViewState` or
+an Electron `setSize` call: queries then return elements with zero height while
+the screenshot shows a laid-out table. `obsidian restart` clears it. If measured
+geometry and the screenshot disagree, restart before trusting either.
 
 ## Verification
 

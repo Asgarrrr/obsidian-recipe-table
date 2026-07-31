@@ -18,7 +18,13 @@ export function enableCookingMode(root: HTMLElement): void {
 		cell.setAttribute("tabindex", "0");
 		cell.setAttribute("aria-pressed", "false");
 
-		cell.addEventListener("click", () => toggle(cell));
+		cell.addEventListener("click", (event: MouseEvent) => {
+			// An operation may contain a wikilink. Following it should navigate,
+			// not tick the step off on the way out.
+			const target = event.target as HTMLElement | null;
+			if (target?.closest("a")) return;
+			toggle(cell);
+		});
 		cell.addEventListener("keydown", (event: KeyboardEvent) => {
 			if (event.key !== "Enter" && event.key !== " ") return;
 			// Space would otherwise scroll the note out from under the cook.

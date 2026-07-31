@@ -89,10 +89,35 @@ Each section other than the last must be used exactly once. A section nobody
 uses is an ingredient you forgot, and the plugin says so instead of quietly
 dropping it.
 
+## Starting from a recipe you pasted
+
+Restructuring a recipe into a tree is the real cost of this format, and it is
+work only you can do — you have to know that the eggs go in *after* the sugar.
+What the plugin can remove is the retyping.
+
+Paste a recipe, select it, and run **Scaffold a recipe block from the selection**
+from the command palette. It fences the block, strips list markers and numbering,
+drops section headings, and sorts lines into steps and ingredients. The result
+always parses, so you get a table immediately and refine it from there.
+
+It does not try to guess which step consumes which ingredient. A line like
+"pour in 3-4 oz of your milk" carries a quantity and is still a step, so any
+heuristic sure enough to build the tree would sometimes build it wrong without
+saying so.
+
+## Ingredients as links
+
+An ingredient can be a link. Cell text goes through Obsidian's own markdown
+renderer, so `- 250 g of [[Mascarpone]]` gives you a working link with a hover
+preview, and the ingredient note gets a backlink from every recipe using it.
+
+Clicking a link inside a step follows the link rather than ticking the step off.
+
 ## Cooking mode
 
 Click any operation or preparation step to grey it out and keep your place while
-you cook. Cells are reachable by keyboard and respond to Enter and Space.
+you cook. Cells are reachable by keyboard and respond to Enter and Space. On
+touch devices the tappable cells grow to a 44px target.
 
 The state lives only as long as the rendered table. It is never written to your
 notes and never persisted, so it resets when the note re-renders and leaves no
@@ -131,9 +156,10 @@ bun run type-check
 bun run lint
 ```
 
-`parse` and `layout` import neither Obsidian nor the DOM, which is what makes
-the table geometry unit-testable; the golden grids in `tests/layout.test.ts`
-were derived by hand from the original Cooking for Engineers table.
+`parse`, `layout` and `scaffold` import neither Obsidian nor the DOM, and
+`render` and `cooking` use plain DOM, so everything but the plugin entry point
+is unit-tested. The golden grids in `tests/layout.test.ts` were derived by hand
+from the original Cooking for Engineers table.
 
 `docs/design/recipe-table.md` explains the tree-to-grid algorithm and why the
 syntax reads in cooking order rather than as a nested outline.

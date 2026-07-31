@@ -24,8 +24,22 @@ Explicitly out of scope, decided during design:
 - **Ingredient scaling.** Would require parsing quantities, units, fractions,
   ranges and dual units out of free text. Rejected as the most failure-prone
   part of the project for the least benefit.
-- **Wikilinks inside cells.** Rejected for v1; cells render as plain text.
-- **Settings, commands, ribbon icons.** The plugin has no configuration.
+- **Settings and ribbon icons.** The plugin has no configuration.
+
+Added after v1, once the plugin was compared against the five recipe plugins
+already in the community list:
+
+- **Wikilinks in cells.** Cut from v1, restored because it is the only feature
+  none of those plugins can copy cheaply: they treat ingredients as text, so
+  none of them feed the vault graph. Cell text now goes through Obsidian's
+  markdown renderer, injected as a `CellRenderer` so `render.ts` keeps its
+  independence from the plugin API.
+- **A scaffolding command.** Transcription is the adoption barrier: every rival
+  plugin reads recipes you already have, this one asks you to restructure them.
+  `scaffold.ts` converts the typing — fences, markers, numbering, headings —
+  and deliberately refuses to guess the tree.
+- **Touch targets.** Cooking happens with a phone on the worktop. Tickable cells
+  measured 34px against the 44px every platform asks for.
 
 ## Syntax
 

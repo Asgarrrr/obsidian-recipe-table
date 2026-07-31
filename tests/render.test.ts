@@ -167,6 +167,84 @@ describe("cooking mode", () => {
 	});
 });
 
+describe("cell renderer injection", () => {
+	function renderWith(renderCell: (text: string, el: HTMLElement) => void) {
+		const result = parse(BROWNIE);
+		if (!result.ok) throw new Error(result.error);
+		const container = document.createElement("div");
+		return renderTable(layout(result.recipe), container, renderCell);
+	}
+
+	test("receives every cell's text and its element", () => {
+		const seen: string[] = [];
+		renderWith((text, el) => {
+			seen.push(text);
+			el.textContent = text;
+		});
+
+		// 2 preparation steps + 9 ingredients + 5 operations.
+		expect(seen).toHaveLength(16);
+
+		// Emission is row by row, and every operation opens on the first
+		// ingredient row, so the whole right-hand side arrives early.
+		expect(seen.slice(0, 8)).toEqual([
+			"Butter and flour an 8x8-in pan",
+			"Preheat oven to 350°F (170°C)",
+			"4 oz (115 g) unsalted butter",
+			"melt",
+			"mix",
+			"mix",
+			"fold in",
+			"bake 350°F (170°C) 30 to 40 min",
+		]);
+		expect(seen[seen.length - 1]).toBe("1/4 tsp. (1.5 g) table salt");
+	});
+
+	test("lets the caller put markup in a cell", () => {
+		// Stands in for Obsidian's markdown renderer turning [[x]] into a link.
+		const wrapped = renderWith((text, el) => {
+			const link = el.ownerDocument.createElement("a");
+			link.className = "internal-link";
+			link.textContent = text;
+			el.appendChild(link);
+		});
+
+		const first = wrapped.querySelector(".recipe-table__cell");
+		expect(first?.querySelector("a.internal-link")).not.toBeNull();
+		expect(first?.textContent).toBe("Butter and flour an 8x8-in pan");
+	});
+});
+
+describe("links inside a tickable cell", () => {
+	test("following a link does not tick the step off", () => {
+		const result = parse(BROWNIE);
+		if (!result.ok) throw new Error(result.error);
+		const container = document.createElement("div");
+		const wrapped = renderTable(
+			layout(result.recipe),
+			container,
+			(text, el) => {
+				const link = el.ownerDocument.createElement("a");
+				link.textContent = text;
+				el.appendChild(link);
+			},
+		);
+		enableCookingMode(wrapped);
+
+		const cell = wrapped.querySelector(
+			".recipe-table__cell--operation",
+		) as HTMLElement;
+		const link = cell.querySelector("a") as HTMLElement;
+
+		link.click();
+		expect(cell.classList.contains("is-done")).toBe(false);
+
+		// Clicking the cell itself still works.
+		cell.click();
+		expect(cell.classList.contains("is-done")).toBe(true);
+	});
+});
+
 describe("error rendering", () => {
 	test("replaces the table with a readable message", () => {
 		const container = document.createElement("div");

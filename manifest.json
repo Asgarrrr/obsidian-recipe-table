@@ -1,7 +1,7 @@
 {
 	"id": "recipe-table",
 	"name": "Recipe Table",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"minAppVersion": "0.15.0",
 	"description": "Renders recipes as nested Cooking for Engineers tables.",
 	"author": "Asgarrrr",

@@ -1,23 +1,82 @@
-import { Plugin } from "obsidian";
+import {
+	type Editor,
+	type MarkdownPostProcessorContext,
+	MarkdownRenderChild,
+	MarkdownRenderer,
+	Notice,
+	Plugin,
+} from "obsidian";
 import { enableCookingMode } from "./cooking";
 import { layout } from "./layout";
 import { parse } from "./parse";
-import { renderError, renderTable } from "./render";
+import { type CellRenderer, renderError, renderTable } from "./render";
+import { scaffoldRecipeBlock } from "./scaffold";
 
 const RECIPE_BLOCK_LANGUAGE = "recipe";
+
+/**
+ * Obsidian renders markdown as a block, wrapping a one-line cell in a `<p>`
+ * that would add paragraph spacing inside the table. Lift its children out.
+ */
+function unwrapParagraph(cell: HTMLElement): void {
+	const only = cell.childNodes.length === 1 ? cell.firstElementChild : null;
+	if (only?.tagName !== "P") return;
+	only.replaceWith(...Array.from(only.childNodes));
+}
 
 export default class RecipeTablePlugin extends Plugin {
 	async onload() {
 		this.registerMarkdownCodeBlockProcessor(
 			RECIPE_BLOCK_LANGUAGE,
-			(source, el) => {
+			(source, el, ctx) => {
 				const result = parse(source);
 				if (!result.ok) {
 					renderError(result.error, el);
 					return;
 				}
-				enableCookingMode(renderTable(layout(result.recipe), el));
+
+				const table = renderTable(
+					layout(result.recipe),
+					el,
+					this.markdownCell(el, ctx),
+				);
+				enableCookingMode(table);
 			},
 		);
+
+		this.addCommand({
+			id: "scaffold-recipe-block",
+			name: "Scaffold a recipe block from the selection",
+			editorCallback: (editor: Editor) => {
+				const selection = editor.getSelection();
+				if (selection.trim() === "") {
+					new Notice("Select a recipe to convert first.");
+					return;
+				}
+				editor.replaceSelection(scaffoldRecipeBlock(selection));
+			},
+		});
+	}
+
+	/**
+	 * Renders cell text through Obsidian, so `[[Mascarpone]]` becomes a real
+	 * link with a hover preview and resolves relative to the host note.
+	 */
+	private markdownCell(
+		el: HTMLElement,
+		ctx: MarkdownPostProcessorContext,
+	): CellRenderer {
+		const child = new MarkdownRenderChild(el);
+		ctx.addChild(child);
+
+		return (text, target) => {
+			void MarkdownRenderer.render(
+				this.app,
+				text,
+				target,
+				ctx.sourcePath,
+				child,
+			).then(() => unwrapParagraph(target));
+		};
 	}
 }
